@@ -225,13 +225,13 @@ final class DetectionTests: XCTestCase {
     func testRealWatcherLatencyWithFiftyThousandCatalogEntries() async throws {
         for batch in 0..<25 {
             let photos = (0..<2000).map { n in
-                PhotoEntry(identity: "synthetic-\(batch)-\(n)", path: root.path + "/historical-\(batch)-\(n).jpg", size: 1, modified: 1, arrival: 1, createdAt: 1)
+                PhotoEntry(identity: "synthetic-\(batch)-\(n)", path: self.root.path + "/historical-\(batch)-\(n).jpg", size: 1, modified: 1, arrival: 1, createdAt: 1)
             }
             try await catalog.ingest(photos, rootID: root.id, generation: "seed")
         }
         _ = try await catalog.drainChanges()
         let stream = AsyncStream<FileChanges> { continuation in
-            let watcher = try! FileWatcher(root: root.path, since: 0) { continuation.yield($0) }
+            let watcher = try! FileWatcher(root: self.root.path, since: 0) { continuation.yield($0) }
             continuation.onTermination = { _ in watcher.stop() }
         }
         let probe = LatencyProbe()

@@ -10,4 +10,4 @@ jobs:
         with:
           persist-credentials: false
       - run: swift test
-      - run: zsh Scripts/build.sh "$RUNNER_TEMP"
+      - run: bash Scripts/dmg.sh "$RUNNER_TEMP"
