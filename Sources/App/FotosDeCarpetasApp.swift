@@ -6,12 +6,15 @@ import OSLog
 @main struct FotosDeCarpetasApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
     @StateObject private var library = LibraryModel()
+    @StateObject private var updates = Updates()
+    @AppStorage("checkUpdates") private var automatic = false
     @Environment(\.openWindow) private var openWindow
     var body: some Scene {
         Window("Luma", id: "main") {
             LibraryView(model: library)
                 .frame(minWidth: 850, minHeight: 580)
                 .tint(Color.accentColor)
+                .task { await updates.schedule(library) }
                 .background(NativeWindowControls())
                 .onAppear {
                     delegate.library = library
@@ -24,6 +27,10 @@ import OSLog
         .windowStyle(.titleBar)
         .windowToolbarStyle(.unifiedCompact)
         .commands {
+            CommandGroup(after: .appInfo) {
+                Button(updates.busy ? "Comprobando o descargando…" : "Buscar actualizaciones…") { Task { await updates.check(library) } }.disabled(updates.busy)
+                Toggle("Buscar actualizaciones cada día", isOn: $automatic)
+            }
             CommandGroup(replacing: .newItem) {
                 Button("Añadir carpetas…") { library.chooseFolders() }.keyboardShortcut("o").disabled(library.photoFullscreen)
                 Button("Carpetas excluidas…") { library.showingExclusions = true }.disabled(library.photoFullscreen)

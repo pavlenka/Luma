@@ -1,21 +1,33 @@
-# Guía técnica de Luma
+<p align="center"><img src="docs/icon.png" width="148" alt="Luma"></p>
+<h1 align="center">Luma</h1>
+<p align="center">Your photos, in your folders. A native SwiftUI browser for Mac.</p>
+<p align="center"><a href="https://apps.prasoft.es/descargas/luma/"><b>Download Luma for Mac ↓</b></a> · <a href="README.es.md">Español</a> · <a href="CHANGELOG.md">What's new</a></p>
 
-Luma es un visor de fotografías para Mac con chip de Apple y macOS 14 o posterior. Trabaja sobre carpetas elegidas por el usuario. La interfaz está en español.
+![Core tests](https://github.com/pavlenka/Luma/actions/workflows/tests.yml/badge.svg)
+![macOS](https://img.shields.io/badge/macOS-14%2B-524aac)
+![License](https://img.shields.io/badge/license-MIT-126755)
 
-## Biblioteca y permisos
+![Grid selection with synthetic photos](docs/grid.png)
 
-Añade una carpeta con ⌘O. Luma guarda una referencia de acceso de macOS para volver a abrirla. Si desconectas un disco, vuelve a conectarlo antes de actualizar la biblioteca. Si macOS vuelve a pedir permiso, abre el menú contextual de la carpeta, elige **Restablecer acceso…** y selecciona la misma ubicación.
+Browse your existing folders. Switch views with **G**, go full screen with **F** and compare camera settings. Filter supported RAW files, select ranges and import images from SD cards into dated folders with duplicate detection. The interface is in Spanish.
 
-El catálogo SQLite guarda el índice de archivos, la relación con las carpetas vigiladas y las exclusiones. Las miniaturas se guardan en la caché. Los originales permanecen en sus carpetas. Enviar una imagen a la Papelera afecta al archivo original y puede sincronizarse con iCloud.
+![Camera metadata](docs/viewer.png)
 
-## Arquitectura
+### Install
+Apple silicon, macOS 14 or later. [Download the DMG and read the guide](https://apps.prasoft.es/descargas/luma/). Check its SHA-256 against the [release](https://github.com/pavlenka/Luma/releases), then drag Luma into Applications. This build is ad hoc signed and **not notarized**. macOS may block it. Read [Apple’s guidance](https://support.apple.com/102445).
 
-- **Sources/App** contiene la interfaz SwiftUI, los controles de AppKit y la coordinación del acceso a archivos.
-- **Sources/PhotoCore** gestiona el catálogo, la exploración de carpetas, los eventos de FSEvents y las importaciones desde tarjetas SD.
-- **Sources/CSQLite** permite a las pruebas de Swift Package Manager usar la biblioteca SQLite del sistema.
+### Data and updates
+Catalog and thumbnails stay local. Moving files to Trash affects originals, including synced folders. Optional daily checks contact PRASoft over HTTPS. Luma verifies the signed manifest and download digest before offering a manual replacement. No photos are sent to the update server.
 
-## Compilación y pruebas
+### Build
+Install Xcode and select its developer tools. From a clean checkout run:
+```sh
+swift test
+mkdir -p /tmp/luma-dist
+bash Scripts/dmg.sh /tmp/luma-dist
+```
+For Xcode use the FotosDeCarpetas scheme. Regenerate the project with Python 3 and Scripts/generate_project.py after adding source files. Forks must replace the feed and public key before distributing.
 
-Abre el proyecto en Xcode y selecciona el esquema FotosDeCarpetas. Para ejecutar las pruebas de PhotoCore desde la raíz del repositorio, usa `swift test`. Para probar el visor, utiliza una carpeta temporal con copias de imágenes y una cuenta de prueba. Comprueba los permisos, el acceso tras reiniciar y la recuperación al reconectar el volumen.
+[Technical notes](docs/Technical.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT](LICENSE)
 
-Si vas a comunicar una incidencia, incluye la versión de macOS, la versión de Luma y los pasos para reproducirla. Omite las rutas personales, las fotos privadas y los archivos del catálogo.
+Created by Pablo Romero Álvarez · [PRASoft](https://prasoft.es/)
