@@ -1,0 +1,17 @@
+.DS_Store
+.build/
+.swiftpm/
+xcuserdata/
+*.xcuserstate
+DerivedData/
+
+# Local-only working files
+/Private/
+/IDEAS*.md
+/VERIFICACION*.md
+*.sqlite*
+*.p12
+*.key
+*.pem
+*.dmg
+.env*
