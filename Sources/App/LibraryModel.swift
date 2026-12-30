@@ -82,6 +82,12 @@ struct FolderNode: Identifiable {
     var scrollPositions: [String: CGPoint] = [:]
     private var folderSelections: [String: String] = [:]
     private let catalog: Catalog?
+    @Published var lostAccess = Set<String>()
+
+    func protectUpdate(build: Int) async throws {
+        guard let catalog else { throw CatalogError.sqlite("Catálogo no disponible") }
+        try await catalog.backupForUpdate(build:build)
+    }
     private let scanner: FolderScanner?
     private var checkpoints: [String: UInt64] = [:]
     private var watchers: [String: FileWatcher] = [:]
@@ -130,7 +136,11 @@ struct FolderNode: Identifiable {
         do {
             let directory = ProcessInfo.processInfo.environment["PHOTO_FOLDERS_DATA"].map { URL(fileURLWithPath: $0) }
                 ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("FotosDeCarpetas", isDirectory: true)
-            let catalog = try Catalog(url: directory.appendingPathComponent("Catalogo.sqlite"))
+            let catalogURL = directory.appendingPathComponent("Catalogo.sqlite")
+            if let build = Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") {
+                try Catalog.protectUpgrade(at:catalogURL, build:build)
+            }
+            let catalog = try Catalog(url: catalogURL)
             let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("es.pavlenka.FotosDeCarpetas")
             self.catalog = catalog; self.scanner = FolderScanner(catalog: catalog, excludedPaths: [directory.path, cache.path])
         } catch { catalog = nil; scanner = nil; errorMessage = "No se puede abrir el catálogo: \(error.localizedDescription)" }
@@ -190,15 +200,16 @@ struct FolderNode: Identifiable {
         guard let catalog else { status = "Catálogo no disponible"; return }
         do {
             try await ImagePipeline.shared.setPolicy(catalog.exclusions)
-            try await catalog.resolveExclusions()
             roots = try await catalog.folders()
             checkpoints = Dictionary(uniqueKeysWithValues: roots.map { ($0.id, $0.cursor) })
             rebuildFolders()
             await refresh(initial: true)
             status = "Comprobando carpetas…"
+            try await catalog.resolveExclusions()
             for root in roots { await activate(root) }
             bootstrapped = true
             if roots.isEmpty { status = "Elige tus carpetas para empezar" }
+            else if !lostAccess.isEmpty { status = "Hay carpetas sin acceso" }
             else if scanTasks.isEmpty { status = "Actualizado" }
             startPreparation()
         } catch { errorMessage = error.localizedDescription }
@@ -242,7 +253,8 @@ struct FolderNode: Identifiable {
         do {
             let bookmark = try url.bookmarkData(options: [.withSecurityScope], includingResourceValuesForKeys: nil, relativeTo: nil)
             let values = try url.resourceValues(forKeys: [.volumeUUIDStringKey])
-            let root = WatchedFolder(id: rootID ?? UUID().uuidString, path: url.path, bookmark: bookmark, volumeID: values.volumeUUIDString ?? "")
+            try await Task.detached { _ = try FileManager.default.contentsOfDirectory(atPath:chosenPath) }.value
+            let root = WatchedFolder(id: rootID ?? UUID().uuidString, path: chosenPath, bookmark: bookmark, volumeID: values.volumeUUIDString ?? "")
             try await catalog.saveFolder(root)
             if let rootID, let index = roots.firstIndex(where: { $0.id == rootID }) {
                 stopRoot(rootID)
@@ -273,7 +285,10 @@ struct FolderNode: Identifiable {
             root.cursor = max(root.cursor, checkpoints[root.id] ?? 0)
             var stale = false
             let url = try URL(resolvingBookmarkData: root.bookmark, options: [.withSecurityScope, .withoutUI], relativeTo: nil, bookmarkDataIsStale: &stale)
-            _ = url.startAccessingSecurityScopedResource()
+            let granted = url.startAccessingSecurityScopedResource()
+            if Bundle.main.bundleIdentifier != nil && !granted && !FileManager.default.isReadableFile(atPath:url.path) {
+                throw PhotoError.unavailable
+            }
             accessURLs[root.id]?.stopAccessingSecurityScopedResource(); accessURLs[root.id] = url
             let moved = root.path != url.path
             root.path = url.resolvingSymlinksInPath().path
@@ -290,6 +305,10 @@ struct FolderNode: Identifiable {
             try await catalog.resolveExclusions()
             await refresh(initial: true)
             rootProblems.removeValue(forKey: root.id)
+            lostAccess.remove(root.id)
+            failedPreparation.removeAll()
+            preparationFailures = 0
+            startPreparation()
             // The cached catalog can be shown before bookmarks finish activating.
             // Retry image requests that ran without access, even when no file changed.
             accessRevision += 1
@@ -310,6 +329,7 @@ struct FolderNode: Identifiable {
             startBackfill(root)
         } catch {
             if exclusionPolicy?.contains(original.path) != true {
+                if accessURLs[original.id] == nil || !FileManager.default.isReadableFile(atPath:original.path) { lostAccess.insert(original.id) }
                 rootProblems[original.id] = error.localizedDescription; status = "Hay carpetas sin acceso"
             }
         }
@@ -701,9 +721,9 @@ struct FolderNode: Identifiable {
                         guard try resolved.checkResourceIsReachable() else { throw PhotoError.unavailable }
                         return resolved.resolvingSymlinksInPath().path
                     }.value
-                    if currentPath != root.path || watchers[root.id] == nil { await activate(root) }
+                    if currentPath != root.path || watchers[root.id] == nil || lostAccess.contains(root.id) { await activate(root) }
                     else if rootProblems[root.id] != nil { enqueue(rootID: root.id, scopes: [root.path], cursor: root.cursor); startBackfill(root) }
-                } catch { rootProblems[root.id] = error.localizedDescription; status = "Hay carpetas sin acceso" }
+                } catch { lostAccess.insert(root.id); rootProblems[root.id] = error.localizedDescription; status = "Hay carpetas sin acceso" }
             }
         }
     }
@@ -795,6 +815,7 @@ struct FolderNode: Identifiable {
         Task {
             do {
                 try await catalog?.removeFolder(id)
+                lostAccess.remove(id)
                 roots.removeAll { $0.id == id }; rootProblems.removeValue(forKey: id)
                 if !roots.contains(where: { PathScope.contains($0.path, selectedFolder ?? "") }) { selectedFolder = nil }
                 snapshotLoaded = false

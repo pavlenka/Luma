@@ -222,6 +222,23 @@ final class DetectionTests: XCTestCase {
         XCTAssertFalse(retry.isEmpty)
         let retained = try await catalog.photos(); XCTAssertEqual(retained.count, 400)
     }
+    func testVerifiedUpgradeSnapshotsAndOfflineRoot() async throws {
+        let image = root.url.appendingPathComponent("sample.png")
+        try png.write(to:image)
+        _ = try await scanner.reconcile(root:root,events:[event(image.path)])
+        let copy = try await catalog.backupForUpdate(build:17)
+        let before = try XCTUnwrap(Catalog.protectUpgrade(at:directory.appendingPathComponent("catalog.sqlite"),build:17))
+        try FileManager.default.moveItem(at:root.url,to:directory.appendingPathComponent("Offline"))
+        let report = try await scanner.scan(root:root,scope:root.path) { _ in }
+        XCTAssertFalse(report.completed)
+        for db in [catalog!,try Catalog(url:copy),try Catalog(url:before)] {
+            let folders = try await db.folders()
+            let photos = try await db.photos()
+            XCTAssertEqual(folders.first?.id,root.id)
+            XCTAssertEqual(photos.first?.path,image.path)
+        }
+    }
+
     func testRealWatcherLatencyWithFiftyThousandCatalogEntries() async throws {
         for batch in 0..<25 {
             let photos = (0..<2000).map { n in

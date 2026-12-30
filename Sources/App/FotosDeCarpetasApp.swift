@@ -244,7 +244,15 @@ struct LibraryView: View {
             }.listStyle(.sidebar)
             Spacer(minLength: 0)
             VStack(alignment: .leading, spacing: 12) {
-                if !model.rootProblems.isEmpty {
+                if !model.lostAccess.isEmpty {
+                    Text("Carpetas sin acceso").bold().foregroundStyle(.orange)
+                    Text("El catálogo se conserva. Conecta el disco o vuelve a elegir la misma carpeta.").font(.caption).fixedSize(horizontal:false, vertical:true)
+                    Menu("Restablecer acceso…") {
+                        ForEach(model.roots.filter { model.lostAccess.contains($0.id) }, id: \.id) { folder in
+                            Button(folder.path) { model.chooseFolders(replacing:folder.id) }
+                        }
+                    }
+                } else if !model.rootProblems.isEmpty {
                     Label("Hay carpetas que necesitan atención", systemImage: "exclamationmark.circle")
                         .font(.caption).foregroundStyle(.orange)
                 }

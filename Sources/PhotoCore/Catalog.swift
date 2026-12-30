@@ -489,3 +489,56 @@ public actor Catalog {
         bind(s, 1, photo.id); bind(s, 2, photo.version); sqlite3_bind_double(s, 3, Date().timeIntervalSince1970); try done(s)
     }
 }
+
+extension Catalog {
+    /// Run before Catalog.init can migrate an existing database, including WAL frames.
+    @discardableResult
+    public static func protectUpgrade(at url: URL, build: Int) throws -> URL? {
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        let target = backupURL(url, name: "before-launch-\(build)")
+        if FileManager.default.fileExists(atPath: target.path) { return target }
+        var source: OpaquePointer?
+        defer { sqlite3_close(source) }
+        guard sqlite3_open_v2(url.path, &source, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else {
+            throw CatalogError.sqlite("No se pudo leer el catálogo anterior.")
+        }
+        try snapshot(source, target)
+        return target
+    }
+
+    private static func backupURL(_ url: URL, name: String) -> URL {
+        url.deletingLastPathComponent().appendingPathComponent("Backups").appendingPathComponent(name+".sqlite")
+    }
+
+    @discardableResult
+    public func backupForUpdate(build: Int) throws -> URL {
+        guard let filename = sqlite3_db_filename(db, "main") else { throw CatalogError.sqlite("Catálogo no disponible") }
+        let target = Self.backupURL(URL(fileURLWithPath:String(cString:filename)),name:"before-update-\(build)")
+        try Self.snapshot(db, target)
+        return target
+    }
+
+    private static func snapshot(_ source: OpaquePointer?, _ target: URL) throws {
+        let fm = FileManager.default
+        let dir = target.deletingLastPathComponent()
+        try fm.createDirectory(at:dir,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+        let tmp = dir.appendingPathComponent(".\(UUID().uuidString).tmp")
+        var copy: OpaquePointer?
+        defer {
+            sqlite3_close(copy)
+            for suffix in ["","-wal","-shm","-journal"] { try? fm.removeItem(atPath:tmp.path+suffix) }
+        }
+        let failure = CatalogError.sqlite("No se pudo guardar una copia verificada del catálogo. Comprueba el espacio disponible y los permisos.")
+        guard sqlite3_open(tmp.path,&copy) == SQLITE_OK, let task = sqlite3_backup_init(copy,"main",source,"main") else { throw failure }
+        let result = sqlite3_backup_step(task,-1)
+        guard sqlite3_backup_finish(task) == SQLITE_OK, result == SQLITE_DONE,
+              sqlite3_exec(copy,"PRAGMA journal_mode=DELETE",nil,nil,nil) == SQLITE_OK else { throw failure }
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(copy,"PRAGMA quick_check",-1,&stmt,nil) == SQLITE_OK else { throw failure }
+        let valid = sqlite3_step(stmt) == SQLITE_ROW && String(cString:sqlite3_column_text(stmt,0)) == "ok"
+        sqlite3_finalize(stmt)
+        guard valid, sqlite3_close(copy) == SQLITE_OK else { throw failure }
+        copy = nil
+        guard rename(tmp.path,target.path) == 0 else { throw failure }
+    }
+}

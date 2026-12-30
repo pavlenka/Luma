@@ -75,6 +75,11 @@ import AppKit
             let save = NSSavePanel()
             save.nameFieldStringValue = name
             if save.runModal() == .OK, let url = save.url, url.pathExtension == "dmg" {
+                do { try await library.protectUpdate(build:r.build) }
+                catch {
+                    _ = alert("Actualización detenida",error.localizedDescription)
+                    return
+                }
                 try data.write(to:url,options:.atomic)
                 if !NSWorkspace.shared.open(url) { NSWorkspace.shared.activateFileViewerSelecting([url]) }
             }

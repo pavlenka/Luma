@@ -41,7 +41,7 @@ public actor FolderScanner {
         do { _ = try manager.contentsOfDirectory(atPath: scope) }
         catch {
             let ns = error as NSError
-            if ns.domain == NSCocoaErrorDomain && (ns.code == NSFileReadNoSuchFileError || ns.code == NSFileNoSuchFileError) {
+            if scope != root.path && manager.isReadableFile(atPath: root.path) && ns.domain == NSCocoaErrorDomain && (ns.code == NSFileReadNoSuchFileError || ns.code == NSFileNoSuchFileError) {
                 try await catalog.finishScan(rootID: root.id, scope: scope, generation: generation, failedPrefixes: [])
                 report.completed = true
             } else { report.failures[scope] = error.localizedDescription }
@@ -99,6 +99,16 @@ public actor FolderScanner {
         try Task.checkCancellation()
         if !batch.isEmpty { try await catalog.ingest(batch, rootID: root.id, generation: generation) }
         if !directories.isEmpty { try await catalog.ingestDirectories(directories, rootID: root.id, generation: generation) }
+        // The volume or user authorization may disappear mid-enumeration.
+        do {
+            _ = try manager.contentsOfDirectory(atPath: root.path)
+            if scope != root.path { _ = try manager.contentsOfDirectory(atPath: scope) }
+            let volume = try root.url.resourceValues(forKeys: [.volumeUUIDStringKey]).volumeUUIDString
+            if !root.volumeID.isEmpty && volume != root.volumeID {
+                report.failures[root.path] = "Ha cambiado el volumen. Comprueba el acceso."
+                return report
+            }
+        } catch { report.failures[scope] = error.localizedDescription; return report }
         try await catalog.finishScan(rootID: root.id, scope: scope == root.path ? "/" : scope, generation: generation, failedPrefixes: Array(report.failures.keys))
         report.completed = report.failures.isEmpty
         await progress(report.count)
@@ -122,6 +132,7 @@ public actor FolderScanner {
     // The catalog actor serializes writes and protects active scan generations.
     nonisolated public func reconcile(root: WatchedFolder, events: [FileEvent], progress: @Sendable () async -> Void = {}) async throws -> [String] {
         try await catalog.resolveExclusions()
+        guard FileManager.default.isReadableFile(atPath: root.path) else { return [root.path] }
         var scopes: [String] = []
         var latest: [String: FileEvent] = [:]
         for event in events {
