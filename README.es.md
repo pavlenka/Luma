@@ -10,7 +10,7 @@ Explora carpetas locales, filtra archivos RAW compatibles e importa fotos de tar
 ## Instalación
 Necesitas un Mac con chip de Apple y macOS 14 o posterior. Verifica el SHA-256 de la descarga en [Releases](https://github.com/pavlenka/Luma/releases), abre el DMG y arrastra Luma a Aplicaciones. La firma es ad hoc y Apple no ha notarizado la aplicación. Consulta la [guía de Apple](https://support.apple.com/es-es/102445) si macOS bloquea la apertura.
 
-El catálogo y las miniaturas son locales. La Papelera afecta a los originales, también en carpetas sincronizadas. La consulta diaria opcional contacta con PRASoft sin enviar fotografías. Luma verifica la firma del catálogo de versiones y la huella de la descarga antes de ofrecer la sustitución manual.
+El catálogo y las miniaturas son locales. La Papelera afecta a los originales, también en carpetas sincronizadas. La consulta diaria opcional contacta con praSoft sin enviar fotografías. Luma verifica la firma del catálogo de versiones y la huella de la descarga antes de ofrecer la sustitución manual.
 
 ## Compilación con Xcode instalado
 ```sh
@@ -22,4 +22,4 @@ En Xcode utiliza el esquema FotosDeCarpetas. Si añades fuentes ejecuta python3 
 
 [Documentación](docs/Technical.md) · [Próximos pasos](ROADMAP.md) · [Colaborar](CONTRIBUTING.md) · [Seguridad](SECURITY.md) · [MIT](LICENSE)
 
-Pablo Romero Álvarez · [PRASoft](https://prasoft.es/)
+Pablo Romero Álvarez · [praSoft](https://prasoft.es/) · [Privacidad y aviso legal](https://prasoft.es/aviso-legal/#luma)

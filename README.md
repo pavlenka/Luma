@@ -17,7 +17,7 @@ Browse your existing folders. Switch views with **G**, go full screen with **F**
 Apple silicon, macOS 14 or later. [Download the DMG and read the guide](https://apps.prasoft.es/descargas/luma/). Check its SHA-256 against the [release](https://github.com/pavlenka/Luma/releases), then drag Luma into Applications. This build is ad hoc signed and **not notarized**. macOS may block it. Read [Apple’s guidance](https://support.apple.com/102445).
 
 ### Data and updates
-Catalog and thumbnails stay local. Moving files to Trash affects originals, including synced folders. Optional daily checks contact PRASoft over HTTPS. Luma verifies the signed manifest and download digest before offering a manual replacement. No photos are sent to the update server.
+Catalog and thumbnails stay local. Moving files to Trash affects originals, including synced folders. Optional daily checks contact praSoft over HTTPS. Luma verifies the signed manifest and download digest before offering a manual replacement. No photos are sent to the update server.
 
 ### Build
 Install Xcode and select its developer tools. From a clean checkout run:
@@ -30,4 +30,4 @@ For Xcode use the FotosDeCarpetas scheme. Regenerate the project with Python 3 a
 
 [Technical notes](docs/Technical.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT](LICENSE)
 
-Created by Pablo Romero Álvarez · [PRASoft](https://prasoft.es/)
+Created by Pablo Romero Álvarez · [praSoft](https://prasoft.es/) · [Privacy and legal notice](https://prasoft.es/aviso-legal/#luma)
