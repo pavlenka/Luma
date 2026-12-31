@@ -28,6 +28,8 @@ import OSLog
         .windowToolbarStyle(.unifiedCompact)
         .commands {
             CommandGroup(after: .appInfo) {
+                Link("praSoft · Privacidad y aviso legal", destination: URL(string: "https://prasoft.es/aviso-legal/#luma")!)
+                Divider()
                 Button(updates.busy ? "Comprobando o descargando…" : "Buscar actualizaciones…") { Task { await updates.check(library) } }.disabled(updates.busy)
                 Toggle("Buscar actualizaciones cada día", isOn: $automatic)
             }
